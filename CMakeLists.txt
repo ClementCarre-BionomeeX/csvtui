@@ -20,3 +20,6 @@ add_executable(csvtui src/main.cpp src/csv_model.cpp src/csv_controller.cpp src/
 target_link_libraries(csvtui PRIVATE ftxui::screen ftxui::dom ftxui::component pthread )
 
 install(TARGETS csvtui DESTINATION bin)
+
+# Include test directory
+add_subdirectory(test)
