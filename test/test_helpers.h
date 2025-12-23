@@ -3,16 +3,32 @@
 #include <fstream>
 #include <filesystem>
 #include <string>
+#include <cstdlib>
+#include <unistd.h>
+#include <cstdio>
 
 // Helper function to create temporary CSV files for testing
 class TempCSVFile {
 public:
     TempCSVFile(const std::string& content) {
-        // Create a temporary file
-        filename_ = std::tmpnam(nullptr);
-        std::ofstream file(filename_);
-        file << content;
-        file.close();
+        // Create a temporary file using a safer method
+        char template_name[] = "/tmp/csvtui_test_XXXXXX";
+        int fd = mkstemp(template_name);
+        if (fd == -1) {
+            throw std::runtime_error("Failed to create temporary file");
+        }
+        
+        filename_ = template_name;
+        
+        // Write content to the file
+        FILE* file = fdopen(fd, "w");
+        if (!file) {
+            close(fd);
+            throw std::runtime_error("Failed to open temporary file for writing");
+        }
+        
+        fwrite(content.c_str(), 1, content.size(), file);
+        fclose(file);
     }
     
     ~TempCSVFile() {

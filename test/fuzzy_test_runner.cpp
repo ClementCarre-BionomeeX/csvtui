@@ -112,17 +112,20 @@ private:
 std::string generate_random_csv(FuzzyTestRunner& runner, int rows, int cols) {
     std::string csv = "";
     
-    // Generate header
+    // Choose a consistent delimiter for this CSV
+    char delimiter = runner.random_delimiter();
+    
+    // Generate header with consistent delimiter
     for (int c = 0; c < cols; c++) {
-        if (c > 0) csv += runner.random_delimiter();
+        if (c > 0) csv += delimiter;
         csv += "col" + std::to_string(c);
     }
     csv += "\n";
     
-    // Generate data rows
+    // Generate data rows with consistent delimiter
     for (int r = 0; r < rows; r++) {
         for (int c = 0; c < cols; c++) {
-            if (c > 0) csv += runner.random_delimiter();
+            if (c > 0) csv += delimiter;
             // Mix of random data types
             switch (runner.random_int(0, 3)) {
                 case 0: // Random string
