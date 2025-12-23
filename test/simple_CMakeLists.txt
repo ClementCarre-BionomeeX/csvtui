@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.10)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED True)
+
+# Create simple test executable
+add_executable(csvtui_simple_tests
+    test/simple_test_framework.h
+    test/simple_test_runner.cpp
+    test/test_helpers.h
+)
+
+# Link with the main application
+target_link_libraries(csvtui_simple_tests
+    PRIVATE
+    csvtui
+)
+
+# Add include directories
+target_include_directories(csvtui_simple_tests
+    PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/test
+)
+
+# Make sure the main csvtui target is built first
+add_dependencies(csvtui_simple_tests csvtui)
