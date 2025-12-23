@@ -4,7 +4,7 @@
 all: tests
 
 # Test targets
-tests: simple_tests expanded_tests fuzzy_tests
+tests: simple_tests expanded_tests fuzzy_tests keybinding_tests
 	@echo "All test suites compiled successfully!"
 
 simple_tests:
@@ -22,6 +22,11 @@ fuzzy_tests:
 	@g++ -std=c++20 -I. -Isrc test/fuzzy_test_runner.cpp src/csv_buffer.cpp src/csv_model.cpp -o test/fuzzy_tests
 	@echo "✓ Fuzzy tests compiled"
 
+keybinding_tests:
+	@echo "Compiling keybinding test suite..."
+	@g++ -std=c++20 -I. -Isrc test/keybinding_test_simple.cpp src/csv_buffer.cpp src/csv_model.cpp -o test/keybinding_tests
+	@echo "✓ Keybinding tests compiled"
+
 # Run targets
 run_simple:
 	@echo "Running simple test suite..."
@@ -35,6 +40,10 @@ run_fuzzy:
 	@echo "Running fuzzy test suite..."
 	@cd test && ./fuzzy_tests
 
+run_keybinding:
+	@echo "Running keybinding test suite..."
+	@cd test && ./keybinding_tests
+
 run_all:
 	@echo "Running all test suites..."
 	@echo "\n=== SIMPLE TESTS ==="
@@ -43,11 +52,13 @@ run_all:
 	@cd test && ./expanded_tests
 	@echo "\n=== FUZZY TESTS ==="
 	@cd test && ./fuzzy_tests
+	@echo "\n=== KEYBINDING TESTS ==="
+	@cd test && ./keybinding_tests
 
 # Clean target
 clean:
 	@echo "Cleaning test binaries..."
-	@rm -f test/simple_tests test/expanded_tests test/fuzzy_tests
+	@rm -f test/simple_tests test/expanded_tests test/fuzzy_tests test/keybinding_tests
 	@echo "✓ Cleaned test binaries"
 
 # Build the main application
@@ -84,6 +95,7 @@ help:
 	@echo "  make run_simple     - Run simple test suite"
 	@echo "  make run_expanded   - Run expanded test suite"
 	@echo "  make run_fuzzy      - Run fuzzy test suite"
+	@echo "  make run_keybinding - Run keybinding test suite"
 	@echo "  make run_all        - Run all test suites"
 	@echo ""
 	@echo "Application:"
@@ -96,4 +108,4 @@ help:
 	@echo "  make help           - Show this help"
 	@echo ""
 
-.PHONY: all tests simple_tests expanded_tests fuzzy_tests run_simple run_expanded run_fuzzy run_all clean build run full_test help
+.PHONY: all tests simple_tests expanded_tests fuzzy_tests keybinding_tests run_simple run_expanded run_fuzzy run_keybinding run_all clean build run full_test help
