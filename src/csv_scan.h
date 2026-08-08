@@ -1,5 +1,7 @@
 #pragma once
 
+#include "csv_regex.h"
+
 #include <atomic>
 #include <cstddef>
 #include <fstream>
@@ -43,7 +45,7 @@ struct Request {
   size_t chunk_size = 512;
 
   bool filter = false;
-  std::string filter_pattern;
+  csv::Pattern filter_pattern;
 
   bool sort = false;
   size_t sort_column = 0;
@@ -60,7 +62,7 @@ struct Request {
   // ordering. Used to answer "how many matches" after a search: the search
   // itself stops at the first hit, so the total has to come from somewhere,
   // and it can arrive late rather than not at all.
-  std::string count_pattern;
+  csv::Pattern count_pattern;
 
   // Roughly how many rows the file holds, used to size the key vector up
   // front. Growing it instead costs a doubling: the old and new buffers are

@@ -9,12 +9,12 @@
 │/ then Enter     search forward       │H                pin / unpin header   │
 │n / N            next / prev match    │t                aligned / raw mode   │
 │f then Enter     filter rows          │?                toggle this help     │
-│w then Enter     write view to a file │Esc              close / cancel       │
-│s / S            sort by column       │q                quit                 │
-│u                clear sort / filter  │mouse            scroll and click     │
+│Ctrl-R           regex on / off       │Esc              close / cancel       │
+│w then Enter     write view to a file │q                quit                 │
+│s / S            sort by column       │mouse            scroll and click     │
+│u                clear sort / filter  │                                      │
 ╰─────────────────────────────────────────────────────────────────────────────╯
  sample.csv │ row 1/6 (0%) │  col 1/5 id  │ delim ','            ? help  q quit
-
 
 
 

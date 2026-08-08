@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- **Search and filter take regular expressions.** `Ctrl-R` at either prompt
+  switches between a literal pattern and a regex and back; the prompt shows
+  which one it is reading, as `/re` or `filter re:`, and the choice sticks.
+  Supported: `.`, classes, `* + ? {n,m}`, alternation, groups, `\d \w \s` and
+  their negations, `\b`, and `^`/`$` bound to a single cell.
+- **Literal stays the default, and stays the fast path.** In data, `.`, `$` and
+  `(` are ordinary characters, so a pattern that quietly meant something else
+  would be a wrong answer rather than a convenience.
+- **A pattern that will not compile is refused, and says why** — on the prompt
+  line, beside the text it is complaining about, with the prompt still open to
+  be corrected. That includes `\1`: rather than read a backreference as the
+  digit itself, which this engine cannot honour, it says so.
+- **The engine is a Thompson NFA written for this, not `std::regex`.**
+  `std::regex` backtracks, so `(a+)+b` against a long cell takes exponential
+  time, and it recurses, so a large cell can exhaust the stack. In a viewer for
+  files nothing else will open, a mistyped pattern must cost one pass and no
+  more. A libFuzzer target checks the two agree on whether a pattern matches
+  and where the match begins, over three million random patterns so far.
+- **A regex search is no slower than a literal one.** Positions holding a byte
+  no match can begin with are skipped rather than simulated, which took a full
+  pass over a 445 MB file from 14.2 s to 3.5 s — level with the literal path's
+  4.3 s.
+
 ## 0.4.0 — 2026-08-08
 
 The round after the first release: the tool stops being read-only in the one

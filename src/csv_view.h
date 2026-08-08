@@ -1,5 +1,7 @@
 #pragma once
 
+#include "csv_regex.h"
+
 #include <ftxui/dom/elements.hpp>
 #include <optional>
 #include <map>
@@ -34,7 +36,7 @@ public:
 
   void SetCursor(size_t row, size_t col);
   void SetViewportStart(size_t row);
-  void SetSearch(const std::string &pattern);
+  void SetSearch(const csv::Pattern &pattern);
   void SetCurrentMatch(std::optional<size_t> row, std::optional<size_t> col);
   void SetCommandLine(const std::string &line);
   void SetStatusMessage(const std::string &message, bool is_error);
@@ -82,8 +84,7 @@ private:
   std::set<size_t> hidden_columns_;
   std::map<size_t, int> column_width_overrides_;
 
-  std::string search_pattern_;
-  bool search_ignore_case_ = false;
+  csv::Pattern search_pattern_;
   std::optional<size_t> match_row_;
   std::optional<size_t> match_col_;
 

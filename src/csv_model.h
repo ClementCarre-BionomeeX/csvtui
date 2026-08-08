@@ -75,10 +75,10 @@ public:
     std::function<void(size_t rows_examined)> report;
   };
 
-  std::optional<SearchHit> FindNext(const std::string &pattern, size_t row,
+  std::optional<SearchHit> FindNext(const csv::Pattern &pattern, size_t row,
                                     size_t col, bool wrap,
                                     const SearchWatch &watch = {});
-  std::optional<SearchHit> FindPrev(const std::string &pattern, size_t row,
+  std::optional<SearchHit> FindPrev(const csv::Pattern &pattern, size_t row,
                                     size_t col, bool wrap,
                                     const SearchWatch &watch = {});
 
@@ -89,10 +89,13 @@ public:
   size_t sort_column() const { return sort_column_; }
   bool sort_descending() const { return sort_descending_; }
 
-  size_t ApplyFilter(const std::string &pattern);
+  size_t ApplyFilter(const csv::Pattern &pattern);
   void ClearFilter();
   bool filter_active() const { return filter_active_; }
-  const std::string &filter_pattern() const { return filter_pattern_; }
+  const csv::Pattern &filter() const { return filter_pattern_; }
+  const std::string &filter_pattern() const {
+    return filter_pattern_.text();
+  }
 
   ColumnStats ComputeColumnStats(size_t col);
 
@@ -151,7 +154,7 @@ public:
     size_t sort_column = 0;
     bool sort_descending = false;
     bool filter_active = false;
-    std::string filter_pattern;
+    csv::Pattern filter_pattern;
   };
 
   ViewState CurrentViewState() const;
@@ -211,7 +214,7 @@ private:
   size_t sort_column_ = 0;
   bool sort_descending_ = false;
   bool filter_active_ = false;
-  std::string filter_pattern_;
+  csv::Pattern filter_pattern_;
 
   bool LoadChunk(size_t chunk_index);
   void TouchChunk(size_t chunk_index);

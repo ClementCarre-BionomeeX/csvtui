@@ -260,4 +260,13 @@ size_t PrevCharBoundary(const std::string &s, size_t index) {
   return i;
 }
 
+size_t NextCharBoundary(const std::string &s, size_t index) {
+  if (index >= s.size())
+    return s.size();
+  size_t i = index + 1;
+  while (i < s.size() && IsContinuationByte(s[i]))
+    ++i;
+  return i;
+}
+
 } // namespace csv

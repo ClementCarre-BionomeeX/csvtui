@@ -38,6 +38,7 @@ constexpr size_t kSpinnerFrames = sizeof(kSpinner) / sizeof(kSpinner[0]);
 const char *const kCtrlB = "\x02";
 const char *const kCtrlD = "\x04";
 const char *const kCtrlF = "\x06";
+const char *const kCtrlR = "\x12";
 const char *const kCtrlU = "\x15";
 
 // A printable keystroke is anything that is not a C0 control byte. Note the
@@ -362,7 +363,7 @@ void CSVController::FinishScan(csvscan::Result &result) {
     // Said rather than shouted: the jump already happened, and this is the
     // number that could not be known at the time.
     SetMessage(csv::HumanCount(match_total_) + " match(es) for '" +
-               match_pattern_ + "'");
+               match_pattern_.text() + "'");
     break;
   case Task::None:
     break;
@@ -388,12 +389,25 @@ void CSVController::SetMessage(const std::string &message, bool is_error) {
 }
 
 void CSVController::UpdateCommandLine() {
+  // The prompt says which flavour it is reading, since the same characters
+  // mean different things in each and there is no other way to tell.
+  //
+  // Why a rejected pattern is reported here rather than as a status message:
+  // the prompt and the message share one line and the prompt wins, so a
+  // message would be invisible for exactly as long as the prompt stayed open
+  // to be corrected. Beside the text it complains about is the right place
+  // for it anyway.
+  const std::string reason =
+      input_error_.empty() ? std::string() : "   — " + input_error_;
+
   switch (input_mode_) {
   case InputMode::Search:
-    view_.SetCommandLine("/" + input_buffer_);
+    view_.SetCommandLine("/" + std::string(regex_mode_ ? "re " : "") +
+                         input_buffer_ + reason);
     break;
   case InputMode::Filter:
-    view_.SetCommandLine("filter: " + input_buffer_);
+    view_.SetCommandLine(std::string(regex_mode_ ? "filter re: " : "filter: ") +
+                         input_buffer_ + reason);
     break;
   case InputMode::Export:
     view_.SetCommandLine("write to: " + input_buffer_);
@@ -475,7 +489,7 @@ bool CSVController::CancelBlocking() {
   return true;
 }
 
-void CSVController::StartSearch(const std::string &pattern, bool forward,
+void CSVController::StartSearch(const csv::Pattern &pattern, bool forward,
                                 bool from_cursor) {
   if (pattern.empty() || blocking_ != Blocking::None)
     return;
@@ -493,7 +507,8 @@ void CSVController::StartSearch(const std::string &pattern, bool forward,
   watch.cancelled = [this] { return BlockingCancelled(); };
   watch.report = BlockingReporter();
 
-  StartBlocking(Blocking::Search, "searching for '" + pattern + "'",
+  StartBlocking(Blocking::Search,
+                "searching for '" + pattern.text() + "'",
                 [this, pattern, forward, row, col, watch] {
                   search_hit_ =
                       forward ? model_.FindNext(pattern, row, col, true, watch)
@@ -663,7 +678,7 @@ ftxui::Element CSVController::RenderWhileBlocked() {
   return dbox({std::move(grid), std::move(line)});
 }
 
-void CSVController::RunSearch(const std::string &pattern, bool forward,
+void CSVController::RunSearch(const csv::Pattern &pattern, bool forward,
                               bool from_cursor) {
   if (pattern.empty())
     return;
@@ -675,13 +690,13 @@ void CSVController::RunSearch(const std::string &pattern, bool forward,
   ApplySearchHit(pattern, forward, row, col, hit);
 }
 
-void CSVController::ApplySearchHit(const std::string &pattern, bool forward,
+void CSVController::ApplySearchHit(const csv::Pattern &pattern, bool forward,
                                    size_t row, size_t col,
                                    const std::optional<CSVModel::SearchHit> &hit) {
   view_.SetSearch(pattern);
   if (!hit) {
     view_.SetCurrentMatch(std::nullopt, std::nullopt);
-    SetMessage("not found: " + pattern, true);
+    SetMessage("not found: " + pattern.text(), true);
     return;
   }
 
@@ -706,7 +721,7 @@ void CSVController::RepeatSearch(bool forward) {
   StartSearch(*last_search_, forward, true);
 }
 
-void CSVController::ApplyFilter(const std::string &pattern) {
+void CSVController::ApplyFilter(const csv::Pattern &pattern) {
   CSVModel::ViewState target = model_.CurrentViewState();
   target.filter_active = !pattern.empty();
   target.filter_pattern = pattern;
@@ -776,7 +791,7 @@ void CSVController::YankCurrentCell() {
   SetMessage("copied " + std::to_string(value.size()) + " byte(s)");
 }
 
-void CSVController::StartMatchCount(const std::string &pattern) {
+void CSVController::StartMatchCount(const csv::Pattern &pattern) {
   // Only worth doing once per pattern, and never at the cost of interrupting
   // something the user actually asked for.
   if (pattern.empty() || scanner_.running())
@@ -794,7 +809,8 @@ void CSVController::StartMatchCount(const std::string &pattern) {
   request.filter_pattern = view.filter_pattern;
   request.count_pattern = pattern;
 
-  StartScan(Task::MatchCount, request, "counting matches for '" + pattern + "'");
+  StartScan(Task::MatchCount, request,
+            "counting matches for '" + pattern.text() + "'");
 }
 
 void CSVController::ShowColumnStats() {
@@ -865,16 +881,43 @@ bool CSVController::OnOverlayEvent(Event event) {
 }
 
 bool CSVController::OnTextInputEvent(Event event) {
-  if (event == Event::Return) {
-    const std::string pattern = input_buffer_;
-    const InputMode mode = input_mode_;
-    input_mode_ = InputMode::Normal;
-    input_buffer_.clear();
+  // Switching flavour mid-pattern, which is the moment you realise you wanted
+  // the other one. Not offered while typing a filename, where it means nothing.
+  if (event.input() == kCtrlR && input_mode_ != InputMode::Export) {
+    regex_mode_ = !regex_mode_;
+    input_error_.clear();
     UpdateCommandLine();
+    return true;
+  }
+
+  if (event == Event::Return) {
+    const std::string typed = input_buffer_;
+    const InputMode mode = input_mode_;
 
     if (mode == InputMode::Export) {
-      StartExport(pattern);
-    } else if (mode == InputMode::Search) {
+      input_mode_ = InputMode::Normal;
+      input_buffer_.clear();
+      UpdateCommandLine();
+      StartExport(typed);
+      return true;
+    }
+
+    csv::Pattern pattern;
+    std::string error;
+    if (!pattern.Compile(typed, regex_mode_, error)) {
+      // The prompt stays up. A rejected pattern is usually one character wrong,
+      // and throwing the whole thing away to make that point would be rude.
+      input_error_ = error;
+      UpdateCommandLine();
+      return true;
+    }
+
+    input_mode_ = InputMode::Normal;
+    input_buffer_.clear();
+    input_error_.clear();
+    UpdateCommandLine();
+
+    if (mode == InputMode::Search) {
       StartSearch(pattern, true, true);
     } else if (pattern.empty()) {
       ApplyFilter(pattern); // clearing never costs anything
@@ -891,6 +934,7 @@ bool CSVController::OnTextInputEvent(Event event) {
   if (event == Event::Escape) {
     input_mode_ = InputMode::Normal;
     input_buffer_.clear();
+    input_error_.clear();
     UpdateCommandLine();
     return true;
   }
@@ -899,6 +943,7 @@ bool CSVController::OnTextInputEvent(Event event) {
     if (!input_buffer_.empty()) {
       // Erase a whole UTF-8 character, not a single byte.
       input_buffer_.resize(csv::PrevCharBoundary(input_buffer_, input_buffer_.size()));
+      input_error_.clear();
       UpdateCommandLine();
     } else {
       input_mode_ = InputMode::Normal;
@@ -911,6 +956,7 @@ bool CSVController::OnTextInputEvent(Event event) {
     // Append the whole character. Taking only input()[0] would split a
     // multi-byte character and corrupt the pattern.
     input_buffer_ += event.input();
+    input_error_.clear();
     UpdateCommandLine();
     return true;
   }
@@ -939,13 +985,19 @@ bool CSVController::OnNormalEvent(Event event) {
 
   if (event == Event::Character('/')) {
     input_mode_ = InputMode::Search;
+    input_error_.clear();
     input_buffer_.clear();
     UpdateCommandLine();
     return true;
   }
   if (event == Event::Character('f')) {
     input_mode_ = InputMode::Filter;
+    input_error_.clear();
     input_buffer_ = model_.filter_pattern();
+    // Reopening an active filter reopens it in the flavour it was written in,
+    // or the text on the line would not mean what it did a moment ago.
+    if (!input_buffer_.empty())
+      regex_mode_ = model_.filter().use_regex();
     UpdateCommandLine();
     return true;
   }

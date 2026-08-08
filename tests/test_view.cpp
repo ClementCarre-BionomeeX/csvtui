@@ -235,6 +235,35 @@ TEST(ViewRendersASearchPrompt) {
   CheckAgainstGolden("prompt-80x14", fixture.Render(80, 14));
 }
 
+// Highlighting used to assume every hit was as long as the pattern, which a
+// regex breaks: "Gen.*a" and "Gen" start in the same place and end in very
+// different ones.
+TEST(ViewHighlightsVariableLengthMatches) {
+  Fixture fixture;
+  csv::Pattern pattern;
+  std::string error;
+  CHECK(pattern.Compile("Gen.*e", true, error));
+  fixture.view().SetSearch(pattern);
+  fixture.view().SetCursor(0, 0);
+  CheckAgainstGolden("regex-highlight-80x14", fixture.Render(80, 14));
+}
+
+// A pattern able to match nothing would mark the same empty spot for ever.
+// This renders at all only because the highlight loop steps past it.
+TEST(ViewSurvivesAPatternThatCanMatchNothing) {
+  Fixture fixture;
+  csv::Pattern pattern;
+  std::string error;
+  CHECK(pattern.Compile("x*", true, error));
+  fixture.view().SetSearch(pattern);
+  fixture.view().SetCursor(0, 0);
+  const std::string screen = fixture.Render(80, 14);
+  CHECK(!screen.empty());
+  // The row is still legible rather than shredded into empty highlights.
+  CHECK(screen.find("Alice") != std::string::npos);
+  CHECK(screen.find("Genève") != std::string::npos);
+}
+
 TEST(ViewMarksHiddenAndFrozenColumns) {
   Fixture fixture;
   fixture.view().ToggleColumnHidden(2); // hide city

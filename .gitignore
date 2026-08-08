@@ -7,6 +7,10 @@ cmake-build-*/
 __pycache__/
 *.pyc
 
+# Temporary CSVs from the unit tests. Normally removed when the test that
+# made one finishes; a run that is killed part-way leaves them behind.
+csvtui-test-*
+
 # libFuzzer leftovers
 crash-*
 timeout-*

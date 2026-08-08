@@ -29,6 +29,7 @@ add_library(csvtui_core STATIC
   src/csv_system.cpp
   src/csv_cache.cpp
   src/csv_model.cpp
+  src/csv_regex.cpp
   src/csv_scan.cpp
   src/csv_sortrun.cpp
   # The view is here rather than in the executable so the tests can render it
@@ -65,6 +66,7 @@ if(CSVTUI_BUILD_TESTS)
     tests/test_parser.cpp
     tests/test_model.cpp
     tests/test_limits.cpp
+    tests/test_regex.cpp
     tests/test_scan.cpp
     tests/test_sortrun.cpp
     tests/test_cache.cpp
@@ -91,4 +93,10 @@ if(CSVTUI_BUILD_FUZZERS)
   target_link_libraries(fuzz_parser PRIVATE csvtui_core)
   target_compile_options(fuzz_parser PRIVATE -fsanitize=fuzzer)
   target_link_options(fuzz_parser PRIVATE -fsanitize=fuzzer)
+
+  # Differential: the hand-written engine against std::regex.
+  add_executable(fuzz_regex tests/fuzz/fuzz_regex.cpp)
+  target_link_libraries(fuzz_regex PRIVATE csvtui_core)
+  target_compile_options(fuzz_regex PRIVATE -fsanitize=fuzzer)
+  target_link_options(fuzz_regex PRIVATE -fsanitize=fuzzer)
 endif()

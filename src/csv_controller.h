@@ -41,8 +41,13 @@ private:
   bool awaiting_second_g_ = false;
 
   InputMode input_mode_ = InputMode::Normal;
+  // Which flavour the next search or filter is typed in. Sticky for the
+  // session: someone who wants regex usually wants it more than once.
+  bool regex_mode_ = false;
+  // Why the pattern on the prompt line was refused, shown beside it.
+  std::string input_error_;
   std::string input_buffer_;
-  std::optional<std::string> last_search_;
+  std::optional<csv::Pattern> last_search_;
 
   // Work that needs a full pass over the file. It runs on a worker thread, so
   // the UI stays live and Esc cancels; `task_` says what to do with the result.
@@ -76,7 +81,7 @@ private:
   std::string blocking_message_;
   ftxui::Element frozen_frame_;
 
-  std::string search_pattern_;
+  csv::Pattern search_pattern_;
   bool search_forward_ = true;
   size_t search_origin_row_ = 0;
   size_t search_origin_col_ = 0;
@@ -88,7 +93,7 @@ private:
   // Counting every match needs a whole pass, which is why search never used to
   // say "of 17". It runs on its own file handle after a hit is found, so it
   // does not block anything and the total simply arrives late.
-  std::string match_pattern_;
+  csv::Pattern match_pattern_;
   size_t match_total_ = 0;
   bool match_total_known_ = false;
 
@@ -124,11 +129,11 @@ private:
   void SetMessage(const std::string &message, bool is_error = false);
   void UpdateCommandLine();
 
-  void RunSearch(const std::string &pattern, bool forward, bool from_cursor);
-  void ApplySearchHit(const std::string &pattern, bool forward, size_t row,
+  void RunSearch(const csv::Pattern &pattern, bool forward, bool from_cursor);
+  void ApplySearchHit(const csv::Pattern &pattern, bool forward, size_t row,
                       size_t col,
                       const std::optional<CSVModel::SearchHit> &hit);
-  void StartSearch(const std::string &pattern, bool forward, bool from_cursor);
+  void StartSearch(const csv::Pattern &pattern, bool forward, bool from_cursor);
   void StartExport(const std::string &path);
   // Runs on the worker. Returns an empty string on success, otherwise why not.
   std::string WriteViewTo(const std::string &path,
@@ -147,11 +152,11 @@ private:
   std::function<void(size_t)> BlockingReporter();
   ftxui::Element RenderWhileBlocked();
   void RepeatSearch(bool forward);
-  void ApplyFilter(const std::string &pattern);
+  void ApplyFilter(const csv::Pattern &pattern);
   void SortByCursorColumn(bool descending);
   void ClearOrdering();
   void YankCurrentCell();
-  void StartMatchCount(const std::string &pattern);
+  void StartMatchCount(const csv::Pattern &pattern);
   void ShowColumnStats();
   std::string DescribeStats(size_t col, const csvscan::Stats &stats) const;
   std::string CurrentCellValue();
