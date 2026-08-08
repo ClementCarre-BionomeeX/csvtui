@@ -42,6 +42,11 @@ NASTY_INPUT = [
     "\udcff", "�",
     "'", '"', "\\", "%s", "%n", "../", "-", "..",
     "a" * 300,
+    # Regex shapes, for the prompts that now accept one: unbalanced brackets,
+    # the classic exponential backtracker, a backreference this engine refuses,
+    # a backwards range, and something deeply nested.
+    "(", "[", "*", "+", "?", "{2,}", "|", "(a+)+b", "\\1", "[z-a]",
+    "(((((((((", ".*.*.*b", "^$", "\\b", "\\d{99}", "[^]", "a{1000}",
 ]
 
 # Keys the viewer actually binds, weighted towards navigation because that is
@@ -53,6 +58,10 @@ COMMANDS = list("nNsSuxXzHtc?y<>=") + ["\r", "\x1b"]
 # prompt, and a harness that types random bytes into that would be creating
 # files at arbitrary paths on whatever machine it runs on.
 PROMPTS = ["/", "f"]
+
+# Toggles a prompt between a literal pattern and a regular expression. Typed
+# about half the time a prompt is opened, so both flavours get exercised.
+CTRL_R = "\x12"
 
 HEADER = "id,name,email,city,role,score,note\n"
 
@@ -125,15 +134,25 @@ def run_round(binary, csv_path, rng, keystrokes, timeout):
         # parser waiting to see whether a sequence follows it, and the bytes
         # that do follow are folded into an Alt-<key> nothing binds — so the
         # Escape never reaches the viewer at all, and a prompt left open stays
-        # open. Enter does reach it, and always leaves a prompt; `q` then quits
-        # from normal mode and from an overlay alike. Ask more than once, since
-        # only a viewer that ignores every attempt is actually wedged.
+        # open.
+        #
+        # Enter is no use either, though it used to be. A regular expression
+        # that does not compile is reported with the prompt still open so it
+        # can be corrected, so Enter can leave you exactly where you were, and
+        # the `q` that follows is typed into the prompt as text.
+        #
+        # Backspace always makes progress: it deletes a character, and on an
+        # empty prompt it closes it. Enough of them therefore reach normal
+        # mode from any prompt, whatever is typed in it. `q` then quits from
+        # normal mode and from an overlay alike. Ask more than once, since only
+        # a viewer that ignores every attempt is actually wedged.
         deadline = time.time() + timeout
         for _ in range(QUIT_ATTEMPTS):
             if child.poll() is not None:
                 break
             try:
-                os.write(master, b"\r")  # leave any search or filter prompt
+                # Longer than anything this harness can type into a prompt.
+                os.write(master, b"\x7f" * 2048)
                 drain(master, time.time() + 0.1)
                 os.write(master, b"q")
             except OSError:
@@ -176,6 +195,8 @@ def make_keystrokes(rng, count):
             # Open a prompt and type something awkward into it. This is the
             # path the original crash lived on.
             keys.append(rng.choice(PROMPTS))
+            if rng.random() < 0.5:
+                keys.append(CTRL_R)
             for _ in range(rng.randint(1, 5)):
                 keys.append(rng.choice(NASTY_INPUT))
             keys.append(rng.choice(["\r", "\x1b", "\x7f"]))

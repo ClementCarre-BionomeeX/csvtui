@@ -166,7 +166,7 @@ void CSVModel::ResetDerivedState() {
   order_.clear();
   sort_active_ = false;
   filter_active_ = false;
-  filter_pattern_.clear();
+  filter_pattern_ = csv::Pattern();
 }
 
 void CSVModel::SetHasHeader(bool value) {
@@ -635,7 +635,7 @@ constexpr size_t kSearchWatchRows = 2048;
 } // namespace
 
 std::optional<CSVModel::SearchHit>
-CSVModel::FindNext(const std::string &pattern, size_t row, size_t col,
+CSVModel::FindNext(const csv::Pattern &pattern, size_t row, size_t col,
                    bool wrap, const SearchWatch &watch) {
   if (!file_.is_open() || pattern.empty())
     return std::nullopt;
@@ -655,7 +655,6 @@ CSVModel::FindNext(const std::string &pattern, size_t row, size_t col,
     return true;
   };
 
-  const bool ci = csv::SmartCaseInsensitive(pattern);
   // Searching walks forward until a row read fails, so it never needs the row
   // count and therefore never triggers a full scan just to get started.
   const bool bounded = !order_.empty();
@@ -671,9 +670,9 @@ CSVModel::FindNext(const std::string &pattern, size_t row, size_t col,
     if (!GetRow(current, fields))
       break;
     for (size_t c = (current == row ? col + 1 : 0); c < fields.size(); ++c) {
-      const size_t pos = csv::FindFrom(fields[c], pattern, 0, ci);
-      if (pos != std::string::npos)
-        return SearchHit{current, c, pos, pattern.size()};
+      csv::Match found;
+      if (pattern.Find(fields[c], 0, found))
+        return SearchHit{current, c, found.begin, found.size()};
     }
   }
 
@@ -688,16 +687,16 @@ CSVModel::FindNext(const std::string &pattern, size_t row, size_t col,
     for (size_t c = 0; c < fields.size(); ++c) {
       if (current == row && c > col)
         break;
-      const size_t pos = csv::FindFrom(fields[c], pattern, 0, ci);
-      if (pos != std::string::npos)
-        return SearchHit{current, c, pos, pattern.size()};
+      csv::Match found;
+      if (pattern.Find(fields[c], 0, found))
+        return SearchHit{current, c, found.begin, found.size()};
     }
   }
   return std::nullopt;
 }
 
 std::optional<CSVModel::SearchHit>
-CSVModel::FindPrev(const std::string &pattern, size_t row, size_t col,
+CSVModel::FindPrev(const csv::Pattern &pattern, size_t row, size_t col,
                    bool wrap, const SearchWatch &watch) {
   if (!file_.is_open() || pattern.empty())
     return std::nullopt;
@@ -711,7 +710,6 @@ CSVModel::FindPrev(const std::string &pattern, size_t row, size_t col,
     return !(watch.cancelled && watch.cancelled());
   };
 
-  const bool ci = csv::SmartCaseInsensitive(pattern);
   // Walking backwards only needs a bound when wrapping round to the end, so
   // the common case costs no scan.
   if (!order_.empty() && row >= order_.size())
@@ -730,9 +728,9 @@ CSVModel::FindPrev(const std::string &pattern, size_t row, size_t col,
     for (size_t c = upper; c-- > 0;) {
       if (c >= fields.size())
         continue;
-      const size_t pos = csv::FindFrom(fields[c], pattern, 0, ci);
-      if (pos != std::string::npos)
-        return SearchHit{current, c, pos, pattern.size()};
+      csv::Match found;
+      if (pattern.Find(fields[c], 0, found))
+        return SearchHit{current, c, found.begin, found.size()};
     }
     if (current == 0)
       break;
@@ -755,9 +753,9 @@ CSVModel::FindPrev(const std::string &pattern, size_t row, size_t col,
     for (size_t c = fields.size(); c-- > 0;) {
       if (current == row && c <= col)
         break;
-      const size_t pos = csv::FindFrom(fields[c], pattern, 0, ci);
-      if (pos != std::string::npos)
-        return SearchHit{current, c, pos, pattern.size()};
+      csv::Match found;
+      if (pattern.Find(fields[c], 0, found))
+        return SearchHit{current, c, found.begin, found.size()};
     }
   }
   return std::nullopt;
@@ -831,7 +829,7 @@ void CSVModel::ClearSort() {
   RebuildOrder();
 }
 
-size_t CSVModel::ApplyFilter(const std::string &pattern) {
+size_t CSVModel::ApplyFilter(const csv::Pattern &pattern) {
   filter_pattern_ = pattern;
   filter_active_ = !pattern.empty();
   RebuildOrder();
@@ -840,7 +838,7 @@ size_t CSVModel::ApplyFilter(const std::string &pattern) {
 
 void CSVModel::ClearFilter() {
   filter_active_ = false;
-  filter_pattern_.clear();
+  filter_pattern_ = csv::Pattern();
   RebuildOrder();
 }
 

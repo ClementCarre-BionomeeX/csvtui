@@ -59,12 +59,42 @@ as reading the whole file. While it runs the grid is dimmed and no key but
 is accepted: a search produces a cursor position, so moving the cursor while it
 looks for one has no meaning.
 .TP
+.B Ctrl\-R
+At a search or filter prompt, switch between a literal pattern and a regular
+expression, and back. The prompt shows which is in force, as
+.B /re
+or
+.BR "filter re:" ,
+and the choice sticks until it is changed.
+.IP
+Literal is the default: \fB.\fR, \fB$\fR and \fB(\fR are ordinary
+characters in data, so a pattern that quietly meant something else would be a
+wrong answer rather than a convenience. It is also the faster path.
+.IP
+Supported: \fB.\fR, \fB[abc]\fR, \fB[^a\-z]\fR, \fB*\fR, \fB+\fR,
+\fB?\fR, \fB{n,m}\fR, \fB|\fR, \fB( )\fR, the escapes \fB\\d \\D
+\\w \\W \\s \\S \\t \\n \\r \\f \\v\fR, the word boundaries
+\fB\\b\fR and \fB\\B\fR, and the anchors \fB^\fR and \fB$\fR, which
+bind to one cell rather than to the record.
+.IP
+Backreferences and lookaround are not supported, and are refused at compile
+time rather than read as something else: the reason appears on the prompt line
+beside the pattern, which stays open to be corrected.
+.IP
+The engine is a Thompson NFA rather than
+.BR std::regex ,
+which backtracks and recurses: a pattern such as \fB(a+)+b\fR would take
+exponential time against a long cell, and a large cell could exhaust the stack.
+Here a mistyped pattern costs one pass over the file and nothing worse.
+.TP
 .BR n ", " N
 Next or previous match. The jump happens as soon as a hit is found; the total
 number of matches requires a full pass and arrives separately.
 .TP
 .B f
 Filter rows to those matching a pattern. An empty pattern clears the filter.
+Takes a regular expression too, with
+.BR Ctrl\-R .
 .TP
 .B w
 Write the current view to a new file: the rows the filter and sort have left,

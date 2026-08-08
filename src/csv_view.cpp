@@ -64,9 +64,8 @@ void CSVView::SetCursor(size_t row, size_t col) {
 
 void CSVView::SetViewportStart(size_t row) { viewport_start_ = row; }
 
-void CSVView::SetSearch(const std::string &pattern) {
+void CSVView::SetSearch(const csv::Pattern &pattern) {
   search_pattern_ = pattern;
-  search_ignore_case_ = csv::SmartCaseInsensitive(pattern);
 }
 
 void CSVView::SetCurrentMatch(std::optional<size_t> row,
@@ -255,23 +254,34 @@ Element CSVView::RenderCell(const std::string &raw, size_t col, int width,
                                 *row_index == *match_row_ && col == *match_col_;
 
   if (!search_pattern_.empty() && !is_header) {
-    size_t at = 0;
     size_t cursor = 0;
     bool first_match = true;
-    while ((at = csv::FindFrom(shown, search_pattern_, cursor,
-                               search_ignore_case_)) != std::string::npos) {
-      if (at > cursor)
-        segments.push_back(text(shown.substr(cursor, at - cursor)));
-      const std::string hit = shown.substr(at, search_pattern_.size());
-      Element marked = text(hit);
-      if (is_current_match && first_match)
-        marked = marked | bgcolor(Color::Orange1) | color(Color::Black) | bold;
-      else
-        marked = marked | bgcolor(Color::Yellow) | color(Color::Black);
-      segments.push_back(marked);
-      cursor = at + search_pattern_.size();
-      first_match = false;
-      if (search_pattern_.empty())
+    csv::Match hit;
+    while (search_pattern_.Find(shown, cursor, hit)) {
+      if (hit.begin > cursor)
+        segments.push_back(text(shown.substr(cursor, hit.begin - cursor)));
+
+      // A pattern able to match nothing ("x*") matches the empty string at
+      // every position. There is nothing to mark, and the character being
+      // stepped over still has to be drawn or the row would come out blank.
+      if (hit.empty()) {
+        const size_t next = csv::NextCharBoundary(shown, hit.begin);
+        if (next <= hit.begin)
+          break; // at the end of the string, where stepping goes nowhere
+        segments.push_back(text(shown.substr(hit.begin, next - hit.begin)));
+        cursor = next;
+      } else {
+        Element marked = text(shown.substr(hit.begin, hit.size()));
+        if (is_current_match && first_match)
+          marked = marked | bgcolor(Color::Orange1) | color(Color::Black) | bold;
+        else
+          marked = marked | bgcolor(Color::Yellow) | color(Color::Black);
+        segments.push_back(marked);
+        first_match = false;
+        cursor = hit.end;
+      }
+
+      if (cursor >= shown.size())
         break;
     }
     if (cursor < shown.size())
@@ -426,6 +436,7 @@ Element CSVView::RenderHelp() const {
       {"/ then Enter", "search forward"},
       {"n / N", "next / prev match"},
       {"f then Enter", "filter rows"},
+      {"Ctrl-R", "regex on / off"},
       {"w then Enter", "write view to a file"},
       {"s / S", "sort by column"},
       {"u", "clear sort / filter"},

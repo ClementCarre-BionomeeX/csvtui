@@ -36,12 +36,7 @@ Outcome Run(const Request &request, Result &out,
   out.offsets.push_back(request.data_offset);
 
   const bool filtering = request.filter && !request.filter_pattern.empty();
-  const bool ignore_case =
-      filtering && csv::SmartCaseInsensitive(request.filter_pattern);
-
   const bool counting = !request.count_pattern.empty();
-  const bool count_ignore_case =
-      counting && csv::SmartCaseInsensitive(request.count_pattern);
 
   // Only one of these is ever populated: a sort needs a key per row, a plain
   // filter needs just the row numbers, and a stats pass needs neither.
@@ -124,15 +119,13 @@ Outcome Run(const Request &request, Result &out,
 
     // Does this row belong to the view being built?
     const bool keep =
-        !filtering || csv::RecordContains(record, request.delimiter,
-                                          request.filter_pattern, ignore_case,
-                                          scratch);
+        !filtering ||
+        request.filter_pattern.MatchesRecord(record, request.delimiter, scratch);
 
     if (keep) {
       ++kept_count;
-      if (counting &&
-          csv::RecordContains(record, request.delimiter, request.count_pattern,
-                              count_ignore_case, scratch))
+      if (counting && request.count_pattern.MatchesRecord(
+                          record, request.delimiter, scratch))
         ++out.matches;
       if (collecting_keys) {
         Key key;

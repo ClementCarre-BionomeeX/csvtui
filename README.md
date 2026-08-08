@@ -87,6 +87,7 @@ Press `?` in the viewer for this list.
 | `/` | Search forward, then `Enter` |
 | `n` / `N` | Next / previous match |
 | `f` | Filter rows to those matching a pattern (empty clears) |
+| `Ctrl-R` | At a search or filter prompt: switch between literal and regex |
 | `w` | Write the rows on screen out to a new file |
 | `s` / `S` | Sort by the cursor column, ascending / descending |
 | `u` | Clear sort and filter |
@@ -109,6 +110,37 @@ pattern with any capital matches exactly. Searches wrap around the end of the
 file and say so in the status bar. The jump happens as soon as the first hit is
 found; the total number of matches needs a full pass and so arrives a moment
 later, on its own.
+
+### Regular expressions
+
+Patterns are literal text by default. Press `Ctrl-R` at a search or filter
+prompt to switch to a regular expression and back; the prompt changes to `/re`
+or `filter re:` so you can always tell which one you are typing, and the choice
+sticks until you change it.
+
+Literal is the default because `.`, `$` and `(` are ordinary characters in
+data, and a search that quietly means something other than what you typed is
+worse than one that makes you press a key. It is also the faster path.
+
+```
+/re  ^\d{4}-\d{2}-\d{2}$      rows where a cell is exactly a date
+/re  \berror\b                 the word, not "errors" or "terror"
+/re  ^(GB|FR|DE)                 cells starting with any of three codes
+```
+
+Supported: `.`, `[abc]`, `[^a-z]`, `*`, `+`, `?`, `{n,m}`, `|`, `( )`, the
+escapes `\d \D \w \W \s \S \t \n \r \f \v`, the anchors `^` and `$`,
+which bind to a single cell, and the word boundaries `\b` and `\B`.
+
+Not supported: backreferences and lookaround. Rather than read `\1` as a
+literal `1`, csvtui refuses the pattern and says why, on the prompt line beside
+what you typed, leaving it there to be corrected.
+
+The engine is a Thompson NFA written for this, not `std::regex`. `std::regex`
+backtracks, so `(a+)+b` against a long cell takes exponential time, and it
+recurses, so a large cell can exhaust the stack — neither is acceptable in a
+viewer whose whole point is files nothing else will open. A mistyped pattern
+here costs one pass over the file and nothing more.
 
 Column widths are sampled from the first thousand rows so the table does not
 reflow as you scroll. When that guess is wrong — a long value appearing at row
