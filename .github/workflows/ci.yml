@@ -104,7 +104,7 @@ jobs:
         # reaches the parser and not just the entry point.
 
       - name: Build
-        run: cmake --build build-fuzz -j --target fuzz_parser
+        run: cmake --build build-fuzz -j --target fuzz_parser fuzz_regex
 
       # -runs=0 replays the corpus and stops. Handing libFuzzer a bare
       # directory instead makes it fuzz from that corpus indefinitely, which is
@@ -116,6 +116,14 @@ jobs:
         run: >
           ./build-fuzz/fuzz_parser tests/fuzz/corpus
           -max_total_time=120 -max_len=4096 -print_final_stats=1
+
+      # The regex engine against std::regex. They must agree on whether a
+      # pattern matches and where the match starts; this is the check that the
+      # engine written to avoid std::regex's behaviour still means what it does.
+      - name: Fuzz the regex engine against std::regex
+        run: >
+          ./build-fuzz/fuzz_regex
+          -max_total_time=120 -max_len=64 -print_final_stats=1
 
       - name: Save any crash
         if: failure()
