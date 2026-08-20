@@ -48,9 +48,28 @@ std::string ScreenText(const ftxui::Element &element, int width, int height) {
 
   std::string out;
   for (int y = 0; y < height; ++y) {
+    // FTXUI 7 leaves a cell's character EMPTY in two different situations, and
+    // this loop has to tell them apart. An untouched cell is empty where 5
+    // stored a space -- ToString() still prints a space for it, so the terminal
+    // is unchanged, but a golden built cell by cell would lose every blank and
+    // a correctly spaced status bar would read as collapsed. The cell *after* a
+    // double-width glyph is empty too, and that one is not a blank: it is the
+    // right half of the character before it, which already carries both
+    // columns. Cell has no flag for the difference, so the width of what came
+    // before is what tells them apart.
     std::string line;
-    for (int x = 0; x < width; ++x)
-      line += screen.PixelAt(x, y).character;
+    bool after_wide = false;
+    for (int x = 0; x < width; ++x) {
+      const std::string &glyph = screen.PixelAt(x, y).character;
+      if (glyph.empty()) {
+        if (!after_wide)
+          line += ' ';
+        after_wide = false;
+        continue;
+      }
+      line += glyph;
+      after_wide = csv::DisplayWidth(glyph) > 1;
+    }
     while (!line.empty() && line.back() == ' ')
       line.pop_back();
     out += line;
