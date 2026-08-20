@@ -4,16 +4,15 @@
 #include <functional>
 #include <vector>
 #include <ftxui/component/component.hpp>
+// FTXUI 7 turned ScreenInteractive into an alias of App, and an alias cannot
+// be forward-declared -- this header used to declare it itself.
+#include <ftxui/component/screen_interactive.hpp>
 #include <optional>
 #include <string>
 #include <thread>
 
 #include "csv_model.h"
 #include "csv_scan.h"
-
-namespace ftxui {
-class ScreenInteractive;
-}
 
 class CSVModel;
 class CSVView;
